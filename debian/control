@@ -1,14 +1,15 @@
 Source: brickrun
 Priority: optional
 Maintainer: David Lechner <david@lechnology.com>
-Build-Depends: debhelper (>= 10),
+Build-Depends: debhelper-compat (= 13),
     cmake (>= 3),
     libglib2.0-dev,
     libgudev-1.0-dev,
     pandoc,
     pkg-config,
     valac
-Standards-Version: 3.9.8
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
 Section: utils
 Homepage: https://github.com/ev3dev/brickrun
 Vcs-Git: https://github.com/ev3dev/brickrun.git

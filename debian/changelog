@@ -1,3 +1,9 @@
+brickrun (1.2.3) trixie; urgency=medium
+
+  * Target Debian trixie: debhelper compat 13, Standards-Version 4.7.2.
+
+ -- Project516 <138796702+Project516@users.noreply.github.com>  Fri, 18 Dec 2026 15:24:12 -0600
+
 brickrun (1.2.2) stretch; urgency=medium
 
   * Don't elevate repeated signals to SIGKILL
