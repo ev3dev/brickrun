@@ -74,6 +74,10 @@ namespace Config {
 }
 
 static bool on_unix_signal (int sig) {
+    if (client == null) {
+        loop.quit ();
+        return Source.REMOVE;
+    }
     try {
         if (sig == Posix.SIGKILL) {
             // if we are killing, then kill all processes in the process group
@@ -103,6 +107,12 @@ static bool on_unix_signal (int sig) {
 }
 
 static void on_bus_name_appeared (DBusConnection connection, string name, string name_owner) {
+    service_appeared = true;
+    if (service_timeout_id != 0) {
+        Source.remove (service_timeout_id);
+        service_timeout_id = 0;
+    }
+
     try {
         client = Bus.get_proxy_sync<ConsoleRunner> (BusType.SYSTEM, name,
             console_runner_server_object_path,
@@ -128,11 +138,6 @@ static void on_bus_name_appeared (DBusConnection connection, string name, string
             stderr.printf ("Program ended due to error: %s\n", m);
             loop.quit ();
         });
-
-        // capture signals to send to the remote process
-        Unix.signal_add (Posix.SIGINT, () => on_unix_signal (Posix.SIGINT));
-        Unix.signal_add (Posix.SIGHUP, () => on_unix_signal (Posix.SIGHUP));
-        Unix.signal_add (Posix.SIGTERM, () => on_unix_signal (Posix.SIGTERM));
 
         // capture environment to send to the remote process
         var env = new HashTable<string, string> (str_hash, str_equal);
@@ -170,8 +175,25 @@ static void on_bus_name_appeared (DBusConnection connection, string name, string
     }
 }
 
+const uint SERVICE_TIMEOUT = 30; // seconds
+
+static bool service_appeared = false;
+static uint service_timeout_id = 0;
+
 static void on_bus_name_vanished (DBusConnection connection, string name) {
-    // we lost the d-bus connection, or there wasn't one to begin with
+    if (!service_appeared) {
+        if (service_timeout_id == 0) {
+            service_timeout_id = Timeout.add_seconds (SERVICE_TIMEOUT, () => {
+                service_timeout_id = 0;
+                stderr.printf ("console-runner-service is not running\n");
+                loop.quit ();
+                return Source.REMOVE;
+            });
+        }
+        return;
+    }
+
+    // we lost the d-bus connection
     stderr.printf ("console-runner-service is not running\n");
     loop.quit ();
 }
@@ -378,6 +400,11 @@ static int main (string[] args) {
         stderr.printf ("Error: missing <command> argument\n");
         return 0;
     }
+
+    // capture signals to send to the remote process
+    Unix.signal_add (Posix.SIGINT, () => on_unix_signal (Posix.SIGINT));
+    Unix.signal_add (Posix.SIGHUP, () => on_unix_signal (Posix.SIGHUP));
+    Unix.signal_add (Posix.SIGTERM, () => on_unix_signal (Posix.SIGTERM));
 
     var watch_id = Bus.watch_name (BusType.SYSTEM, console_runner_server_bus_name,
         BusNameWatcherFlags.NONE, on_bus_name_appeared, on_bus_name_vanished);
